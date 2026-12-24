@@ -88,20 +88,10 @@ export default ({ mode }: { mode: string }) => {
       outDir: 'dist',
       // 代码分割配置
       chunkSizeWarningLimit: 2000, // 单个chunk大小警告阈值（KB）
-      // 压缩配置
-      minify: 'terser',
-      terserOptions: {
-        compress: {
-          // 生产环境去除 console（注意：vite.config.ts 中的 console.log 不会被移除）
-          drop_console: true,
-          // 生产环境去除 debugger
-          drop_debugger: true,
-          // 移除未使用的代码
-          dead_code: true,
-          // 移除未使用的函数参数
-          unused: true
-        }
-      },
+      // 压缩配置：使用 Vite 8 内置的 oxc 压缩器
+      // 不要改回 terser：terser 5.46 压缩 vue-draggable-plus 产物时会丢弃对象声明
+      // 但保留对它的引用，导致运行时 Uncaught ReferenceError: xxx_mounted is not defined
+      minify: 'oxc',
       // 动态导入变量配置
       dynamicImportVarsOptions: {
         warnOnError: true,
@@ -111,6 +101,14 @@ export default ({ mode }: { mode: string }) => {
       // 代码分割策略优化
       rollupOptions: {
         output: {
+          // oxc 压缩细节：生产环境去除 console 与 debugger
+          minify: {
+            compress: {
+              dropConsole: true,
+              dropDebugger: true
+            },
+            mangle: true
+          },
           // Vite 8 / Rolldown 要求 manualChunks 为函数
           manualChunks(id) {
             if (!id.includes('node_modules')) {
