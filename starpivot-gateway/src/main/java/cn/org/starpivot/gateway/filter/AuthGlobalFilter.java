@@ -8,6 +8,7 @@ import cn.org.starpivot.common.security.SecurityConstants;
 import cn.org.starpivot.gateway.config.GatewayAuthProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -87,17 +88,24 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
                     try {
                         // 解析JWT令牌并获取用户信息
-                        LoginUser user = JwtUtils.toLoginUser(
-                                JwtUtils.parseToken(token, jwtProperties.getSecret()));
+                        Claims claims = JwtUtils.parseToken(token, jwtProperties.getSecret());
+                        LoginUser user = JwtUtils.toLoginUser(claims);
 
-                        // 如果用户信息有效，则构建带有用户信息的请求
-                        ServerHttpRequest mutated = exchange.getRequest().mutate()
-                                .header(SecurityConstants.USER_ID_HEADER, String.valueOf(user.getUserId()))
-                                .header(SecurityConstants.USER_NAME_HEADER, user.getUsername())
-                                .header(SecurityConstants.ROLES_HEADER, String.join(",", user.getRoles()))
-                                .build();
+                        // 用户级吊销检查：停用/删除用户后，吊销时间戳及之前签发的 Token 一律拒绝
+                        return isUserRevoked(user.getUserId(), JwtUtils.getIssuedAtMillis(claims))
+                                .flatMap(revoked -> {
+                                    if (Boolean.TRUE.equals(revoked)) {
+                                        return unauthorized(exchange, "登录状态已失效，请重新登录");
+                                    }
+                                    // 如果用户信息有效，则构建带有用户信息的请求
+                                    ServerHttpRequest mutated = exchange.getRequest().mutate()
+                                            .header(SecurityConstants.USER_ID_HEADER, String.valueOf(user.getUserId()))
+                                            .header(SecurityConstants.USER_NAME_HEADER, user.getUsername())
+                                            .header(SecurityConstants.ROLES_HEADER, String.join(",", user.getRoles()))
+                                            .build();
 
-                        return chain.filter(exchange.mutate().request(mutated).build());
+                                    return chain.filter(exchange.mutate().request(mutated).build());
+                                });
                     } catch (JwtException e) {
                         log.warn("Invalid token: {}", e.getMessage());
                         return unauthorized(exchange, "令牌无效或已过期");
@@ -133,6 +141,33 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
                     });
         } catch (Exception e) {
             log.error("Error checking token blacklist status, denying request (fail-closed)", e);
+            return Mono.just(true);
+        }
+    }
+
+    /**
+     * 检查用户级吊销时间戳：用户被停用/删除后，吊销时间点及之前签发的 Token 全部拒绝。
+     * <p>采用 Fail-Closed 策略：Redis 异常或签发时间缺失无法自证时按已吊销处理。</p>
+     */
+    private Mono<Boolean> isUserRevoked(Long userId, Long issuedAtMillis) {
+        if (userId == null) {
+            return Mono.just(false);
+        }
+        String key = SecurityConstants.USER_REVOKED_BEFORE_PREFIX + userId;
+        try {
+            return redisTemplate.opsForValue().get(key)
+                    .map(value -> {
+                        long revokedBefore = Long.parseLong(value);
+                        // 旧 Token 缺少签发时间时无法自证在吊销之后签发，按已吊销处理
+                        return issuedAtMillis == null || issuedAtMillis <= revokedBefore;
+                    })
+                    .defaultIfEmpty(false)
+                    .onErrorResume(e -> {
+                        log.error("Redis error checking user revocation, denying request (fail-closed)", e);
+                        return Mono.just(true);
+                    });
+        } catch (Exception e) {
+            log.error("Error checking user revocation status, denying request (fail-closed)", e);
             return Mono.just(true);
         }
     }

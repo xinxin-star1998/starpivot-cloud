@@ -51,14 +51,16 @@ public final class JwtUtils {
         validateProperties(properties);
 
         SecretKey key = getSigningKey(properties.getSecret());
-        long expirationTime = System.currentTimeMillis() + properties.getExpire();
+        long now = System.currentTimeMillis();
+        long expirationTime = now + properties.getExpire();
 
         var builder = Jwts.builder()
                 .json(JSON_SERIALIZER)
                 .subject(user.getUsername())
                 .claim(SecurityConstants.CLAIM_USER_ID, user.getUserId())
                 .claim(SecurityConstants.CLAIM_ROLES, user.getRoles())
-                .issuedAt(new Date())
+                .claim(SecurityConstants.CLAIM_ISSUED_AT_MS, now)
+                .issuedAt(new Date(now))
                 .expiration(new Date(expirationTime));
         if (user.getSessionId() != null && !user.getSessionId().isBlank()) {
             builder.claim(SecurityConstants.CLAIM_SESSION_ID, user.getSessionId());
@@ -92,6 +94,24 @@ public final class JwtUtils {
         } catch (IllegalArgumentException e) {
             throw new JwtTokenException(JwtTokenException.TokenError.INVALID_FORMAT, "令牌格式无效", e);
         }
+    }
+
+    /**
+     * 获取毫秒级签发时间。旧 Token 没有 iatMs 时回退到秒级 iat 并转为毫秒。
+     *
+     * @param claims JWT 声明
+     * @return 毫秒级签发时间，缺失时返回 null
+     */
+    public static Long getIssuedAtMillis(Claims claims) {
+        if (claims == null) {
+            return null;
+        }
+        Object iatMs = claims.get(SecurityConstants.CLAIM_ISSUED_AT_MS);
+        if (iatMs instanceof Number number) {
+            return number.longValue();
+        }
+        Date issuedAt = claims.getIssuedAt();
+        return issuedAt != null ? issuedAt.getTime() : null;
     }
 
     /**

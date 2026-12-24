@@ -11,6 +11,7 @@ import cn.org.starpivot.common.exception.BizException;
 import cn.org.starpivot.common.exception.ErrorCode;
 import cn.org.starpivot.common.security.SecurityContextUtils;
 import cn.org.starpivot.common.security.SecurityUtils;
+import cn.org.starpivot.common.security.UserTokenRevocationService;
 import cn.org.starpivot.common.util.AssertUtils;
 import cn.org.starpivot.system.assembler.UserVOAssembler;
 import cn.org.starpivot.system.config.SysAccountProperties;
@@ -79,6 +80,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     private final SysUserAuthSupport sysUserAuthSupport;
     private final SysUserRelationSupport sysUserRelationSupport;
     private final SysUserExcelSupport sysUserExcelSupport;
+    private final UserTokenRevocationService userTokenRevocationService;
 
     /**
      * 根据用户名查询认证用用户信息（未删除用户）。
@@ -353,7 +355,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         user.setStatus(status);
         user.setUpdateBy(SecurityContextUtils.getUsername());
         user.setUpdateTime(LocalDateTime.now());
-        return this.updateById(user);
+        boolean success = this.updateById(user);
+        if (success && !AppConstants.Status.NORMAL.equals(status)) {
+            // 停用用户时立即吊销其登录态，避免旧 Access Token 在有效期内继续访问
+            userTokenRevocationService.revokeAll(userId);
+        }
+        return success;
     }
 
     /**
@@ -442,6 +449,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
                 .set(SysUser::getUpdateTime, LocalDateTime.now()));
         if (success) {
             userIds.forEach(dataScopeService::evictUserDataScope);
+            // 用户被删除：吊销其全部登录态，防止残留 Access Token 继续访问
+            userIds.forEach(userTokenRevocationService::revokeAll);
         }
         return success;
     }

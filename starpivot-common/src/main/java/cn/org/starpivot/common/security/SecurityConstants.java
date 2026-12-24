@@ -21,12 +21,16 @@ public final class SecurityConstants {
     public static final String TOKEN_BLACKLIST_PREFIX = CacheConstants.tokenBlacklistPrefix();
     /** @see CacheConstants#loginRefreshPattern() 前缀部分 */
     public static final String REFRESH_TOKEN_PREFIX = CacheConstants.LOGIN_TOKENS + ":" + CacheConstants.LOGIN_REFRESH + ":";
+    /** 用户级 Token 吊销时间戳键前缀：该时间点及之前签发的 Access Token 一律拒绝 */
+    public static final String USER_REVOKED_BEFORE_PREFIX = CacheConstants.LOGIN_TOKENS + ":revoked-before:";
 
     public static final String CLAIM_USER_ID = "userId";
     public static final String CLAIM_ROLES = "roles";
     public static final String CLAIM_SESSION_ID = "sessionId";
     public static final String CLAIM_PERMISSIONS = "permissions";
     public static final String CLAIM_ISSUED_AT = "iat";
+    /** 毫秒级签发时间，与用户级吊销时间戳比较，避免同秒重新登录被误拒 */
+    public static final String CLAIM_ISSUED_AT_MS = "iatMs";
     public static final String CLAIM_EXPIRATION = "exp";
 
     // 安全相关常量

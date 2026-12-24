@@ -1,8 +1,10 @@
 package cn.org.starpivot.common.config;
 
+import cn.org.starpivot.common.security.UserTokenRevocationService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -34,6 +36,15 @@ public class SecurityBeansConfiguration {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    /**
+     * 注册用户级登录态吊销服务，供用户停用、删除等场景立即失效全部会话。
+     * 仅 Servlet 服务注册，网关通过响应式 Redis 自行读取吊销时间戳。
+     */
+    @Bean
+    public UserTokenRevocationService userTokenRevocationService(StringRedisTemplate stringRedisTemplate) {
+        return new UserTokenRevocationService(stringRedisTemplate);
     }
 
     /**
