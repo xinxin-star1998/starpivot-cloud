@@ -103,14 +103,24 @@ public class ChatStreamService {
                 disposable.dispose();
             }
         };
+        // 客户端中断/超时时也要清空本轮工具状态与临时来源，避免残留来源被挂到下一条回答
+        Runnable cleanupRunState = () -> {
+            agentToolStatusNotifier.clear(conversationId);
+            agentSourceCollector.drain(conversationId);
+        };
 
         emitter.onTimeout(() -> {
+            cleanupRunState.run();
             disposeSubscription.run();
             emitter.complete();
         });
-        emitter.onCompletion(disposeSubscription);
+        emitter.onCompletion(() -> {
+            cleanupRunState.run();
+            disposeSubscription.run();
+        });
         emitter.onError(ex -> {
             log.warn("AI chat stream connection error", ex);
+            cleanupRunState.run();
             disposeSubscription.run();
         });
 

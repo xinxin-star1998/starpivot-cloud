@@ -10,6 +10,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -39,7 +41,8 @@ public class AiIndexServiceImpl implements AiIndexService {
         releaseStuckIndexTasks(docId);
         assertNoActiveIndexTask(docId);
         createTask(docId, TASK_TYPE_TEXT);
-        aiIndexAsyncExecutor.executeAsync(requireDocument(docId).getDocId(), latestTaskId(docId));
+        Long taskId = latestTaskId(docId);
+        runAfterCommit(() -> aiIndexAsyncExecutor.executeAsync(docId, taskId));
     }
 
     @Override
@@ -48,7 +51,22 @@ public class AiIndexServiceImpl implements AiIndexService {
         releaseStuckIndexTasks(docId);
         assertNoActiveIndexTask(docId);
         createTask(docId, TASK_TYPE_FILE);
-        aiIndexAsyncExecutor.executeAsync(docId, latestTaskId(docId));
+        Long taskId = latestTaskId(docId);
+        runAfterCommit(() -> aiIndexAsyncExecutor.executeAsync(docId, taskId));
+    }
+
+    /** 事务提交后再执行异步索引，避免异步线程读不到未提交的文档/任务记录 */
+    private void runAfterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
     @Override

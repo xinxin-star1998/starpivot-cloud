@@ -108,6 +108,35 @@ public class MysqlChatMemoryRepository implements ChatMemoryRepository {
     }
 
     /**
+     * 删除会话末尾一轮问答（重新生成前调用）。
+     * <p>按消息记录直接删除，避免用记忆窗口截断后的消息回写导致历史消息被整体替换。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteLastExchange(String conversationId) {
+        if (!StringUtils.hasText(conversationId)) {
+            return;
+        }
+        List<AiChatMessage> records = loadRecords(conversationId);
+        if (records.isEmpty()) {
+            return;
+        }
+        List<Long> removeIds = new ArrayList<>(2);
+        int index = records.size() - 1;
+        if ("ASSISTANT".equals(records.get(index).getRole())) {
+            removeIds.add(records.get(index).getMessageId());
+            index--;
+        }
+        if (index >= 0 && "USER".equals(records.get(index).getRole())) {
+            removeIds.add(records.get(index).getMessageId());
+        }
+        if (removeIds.isEmpty()) {
+            return;
+        }
+        aiChatMessageMapper.deleteBatchIds(removeIds);
+        chatSessionRepository.syncMessageStats(conversationId, records.size() - removeIds.size());
+    }
+
+    /**
      * 把本轮引用资料挂到该会话最新一条 ASSISTANT 消息上（ChatMemory 落库之后调用）。
      */
     @Transactional(rollbackFor = Exception.class)

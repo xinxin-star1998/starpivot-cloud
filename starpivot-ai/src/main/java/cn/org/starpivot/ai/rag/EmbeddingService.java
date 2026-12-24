@@ -73,6 +73,10 @@ public class EmbeddingService {
 
         if (!missedTexts.isEmpty()) {
             List<float[]> newVectors = self.embedFromApi(missedTexts);
+            if (newVectors == null || newVectors.size() != missedTexts.size()) {
+                throw new RuntimeException("Embedding 返回数量与请求数量不一致（"
+                        + (newVectors == null ? 0 : newVectors.size()) + "/" + missedTexts.size() + "）");
+            }
             for (int j = 0; j < missedIndices.size(); j++) {
                 int originalIndex = missedIndices.get(j);
                 float[] vector = newVectors.get(j);

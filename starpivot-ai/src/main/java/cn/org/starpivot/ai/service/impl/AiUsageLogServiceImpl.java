@@ -49,6 +49,8 @@ public class AiUsageLogServiceImpl implements AiUsageLogService {
         AiUsageLog entity = baseLog(context, "1");
         entity.setErrorMessage(trimError(errorMessage));
         entity.setPromptTokens(estimateTokens(context.userMessageLength()));
+        entity.setCompletionTokens(0);
+        entity.setTotalTokens(entity.getPromptTokens());
         aiUsageLogAsyncWriter.write(entity);
     }
 

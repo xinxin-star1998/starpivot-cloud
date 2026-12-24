@@ -12,13 +12,9 @@ import cn.org.starpivot.ai.memory.MysqlChatSessionRepository;
 import cn.org.starpivot.common.exception.BizException;
 import cn.org.starpivot.common.security.SecurityContextUtils;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -121,27 +117,7 @@ public class ChatSessionService {
     }
 
     private void popLastExchange(String conversationId) {
-        List<Message> messages = new ArrayList<>(chatMemoryRepository.findByConversationId(conversationId));
-        if (messages.isEmpty()) {
-            return;
-        }
-
-        Message last = messages.get(messages.size() - 1);
-        if (last instanceof AssistantMessage) {
-            messages.remove(messages.size() - 1);
-        }
-        if (!messages.isEmpty()) {
-            Message previous = messages.get(messages.size() - 1);
-            if (previous instanceof UserMessage) {
-                messages.remove(messages.size() - 1);
-            }
-        }
-
-        if (messages.isEmpty()) {
-            chatMemoryRepository.deleteByConversationId(conversationId);
-        } else {
-            chatMemoryRepository.saveAll(conversationId, messages);
-        }
+        chatMemoryRepository.deleteLastExchange(conversationId);
     }
 
     private Long requireUserId() {
