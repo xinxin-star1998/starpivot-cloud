@@ -72,7 +72,8 @@ public class FileUploadSupport {
 
         String fileHash = FileHashUtils.sha256Hex(file);
         SysFile existing = sysFileMapper.selectActiveByHash(fileHash);
-        if (existing != null) {
+        // 仅同分类文件允许秒传复用，防止跨分类复用他人文件对象绕过分类授权
+        if (existing != null && category.getCode().equals(existing.getCategory())) {
             return saveInstantUpload(
                     file, folderId, category, mediaType, displayName, fileExt, fileHash, existing, uploadDTO);
         }
