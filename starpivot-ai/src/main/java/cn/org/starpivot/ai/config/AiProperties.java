@@ -7,10 +7,14 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Data
 @ConfigurationProperties(prefix = "starpivot.ai")
 public class AiProperties {
+
+    /** 库名会直接拼入 SQL，只允许合法标识符，避免配置被篡改后产生注入 */
+    private static final Pattern SCHEMA_PATTERN = Pattern.compile("[A-Za-z0-9_]+");
 
     private String systemDbSchema = "star_pivot";
 
@@ -74,7 +78,11 @@ public class AiProperties {
         if (!StringUtils.hasText(systemDbSchema)) {
             return "star_pivot";
         }
-        return systemDbSchema.trim();
+        String schema = systemDbSchema.trim();
+        if (!SCHEMA_PATTERN.matcher(schema).matches()) {
+            throw new IllegalStateException("starpivot.ai.system-db-schema 配置非法：" + schema);
+        }
+        return schema;
     }
 
     public String resolvedBotName() {

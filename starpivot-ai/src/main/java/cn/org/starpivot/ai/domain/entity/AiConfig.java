@@ -1,6 +1,8 @@
 package cn.org.starpivot.ai.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -19,12 +21,16 @@ public class AiConfig {
 
     private String botName;
 
+    /** 以下可选项允许清空，需强制写入 null，否则更新时空值会被忽略 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String botAvatar;
 
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String welcomeMessage;
 
     private String systemPrompt;
 
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String defaultModel;
 
     private BigDecimal defaultTemperature;
@@ -44,6 +50,7 @@ public class AiConfig {
     /** 状态：0正常 1停用 */
     private String status;
 
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String remark;
 
     private String createBy;

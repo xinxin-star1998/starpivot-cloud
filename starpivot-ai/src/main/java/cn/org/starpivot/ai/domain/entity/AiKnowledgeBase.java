@@ -1,6 +1,8 @@
 package cn.org.starpivot.ai.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -17,6 +19,8 @@ public class AiKnowledgeBase {
 
     private String kbName;
 
+    /** 允许清空，需强制写入 null，否则更新时空值会被忽略 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String description;
 
     private Integer topK;
