@@ -121,12 +121,13 @@ public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice
     @Override
     public boolean deleteSysNoticeByNoticeIds(List<Long> noticeIds)
     {
-        if (noticeIds != null) {
-            for (Long noticeId : noticeIds) {
-                SysNotice notice = this.getById(noticeId);
-                if (notice != null) {
-                    assertNoticeInScope(notice);
-                }
+        if (noticeIds == null || noticeIds.isEmpty()) {
+            return false;
+        }
+        for (Long noticeId : noticeIds) {
+            SysNotice notice = this.getById(noticeId);
+            if (notice != null) {
+                assertNoticeInScope(notice);
             }
         }
         return this.removeByIds(noticeIds);

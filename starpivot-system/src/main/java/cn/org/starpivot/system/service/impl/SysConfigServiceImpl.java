@@ -19,6 +19,8 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -233,12 +235,25 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
 
     /**
      * 清除指定配置键的 Redis 缓存。
+     * <p>若处于事务中则延后到提交后执行，避免提交前的并发读把旧值重新写入缓存。</p>
      *
      * @param configKey 配置键
      */
     private void evictConfigCache(String configKey) {
-        if (StringUtils.hasText(configKey)) {
-            stringRedisTemplate.delete(CacheConstants.sysConfigKey(configKey));
+        if (!StringUtils.hasText(configKey)) {
+            return;
         }
+        Runnable eviction = () -> stringRedisTemplate.delete(CacheConstants.sysConfigKey(configKey));
+        if (TransactionSynchronizationManager.isSynchronizationActive()
+                && TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    eviction.run();
+                }
+            });
+            return;
+        }
+        eviction.run();
     }
 }

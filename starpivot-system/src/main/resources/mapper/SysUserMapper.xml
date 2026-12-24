@@ -175,6 +175,7 @@
          FROM sys_menu p
                   INNER JOIN sys_role_menu rp ON p.menu_id = rp.menu_id
                   INNER JOIN sys_user_role ur ON rp.role_id = ur.role_id
+                  INNER JOIN sys_role r ON r.role_id = ur.role_id AND r.status = '0' AND r.del_flag = '0'
          WHERE ur.user_id = #{userId}
            AND p.visible = '0'
            AND p.status = '0'
@@ -248,12 +249,13 @@
           AND r.status = '0'
     </select>
     <select id="selectMenusByUserId" resultType="cn.org.starpivot.system.domain.entity.SysMenu">
-        SELECT m.menu_id, m.menu_name, m.parent_id, m.order_num, m.path, m.component, m.query,
+        SELECT DISTINCT m.menu_id, m.menu_name, m.parent_id, m.order_num, m.path, m.component, m.query,
                m.route_name, m.is_frame, m.is_cache, m.menu_type, m.visible, m.status, m.perms,
                m.icon, m.create_by, m.create_time, m.update_by, m.update_time, m.remark
         FROM sys_menu m
                  INNER JOIN sys_role_menu rm ON m.menu_id = rm.menu_id
                  INNER JOIN sys_user_role ur ON rm.role_id = ur.role_id
+                 INNER JOIN sys_role r ON r.role_id = ur.role_id AND r.status = '0' AND r.del_flag = '0'
         WHERE ur.user_id = #{userId}
           AND m.status = '0'
         ORDER BY m.parent_id, m.order_num

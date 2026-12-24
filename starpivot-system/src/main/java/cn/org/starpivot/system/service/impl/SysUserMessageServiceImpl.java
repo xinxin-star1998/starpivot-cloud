@@ -103,7 +103,7 @@ public class SysUserMessageServiceImpl implements ISysUserMessageService {
         }
         LocalDateTime now = LocalDateTime.now();
         java.util.ArrayList<SysUserMessage> insertedMessages = new java.util.ArrayList<>();
-        for (Long userId : request.getUserIds()) {
+        for (Long userId : new java.util.LinkedHashSet<>(request.getUserIds())) {
             if (userId == null) {
                 continue;
             }

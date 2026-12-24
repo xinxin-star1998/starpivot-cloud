@@ -170,6 +170,7 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
         if (deptDTO.getParentId() != null && !deptDTO.getParentId().equals(dept.getParentId())) {
             assertParentDeptInScope(deptDTO.getParentId());
             SysDept newParentDept = this.getById(deptDTO.getParentId());
+            assertNotDescendant(deptDTO.getDeptId(), newParentDept);
             if (newParentDept != null) {
                 deptDTO.setAncestors(newParentDept.getAncestors() + "," + deptDTO.getParentId());
             } else {
@@ -339,6 +340,24 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
             return;
         }
         assertDeptInScope(parentId);
+    }
+
+    /**
+     * 校验目标父部门不能是当前部门的子孙节点，避免部门树出现环。
+     *
+     * @param deptId        当前部门 ID
+     * @param newParentDept 目标父部门
+     */
+    private void assertNotDescendant(Long deptId, SysDept newParentDept) {
+        if (deptId == null || newParentDept == null || !StringUtils.hasText(newParentDept.getAncestors())) {
+            return;
+        }
+        String deptIdText = String.valueOf(deptId);
+        for (String ancestor : newParentDept.getAncestors().split(",")) {
+            if (ancestor.trim().equals(deptIdText)) {
+                throw new BizException(ErrorCode.DEPT_PARENT_ERROR, "不能将部门移动到自己的子部门下");
+            }
+        }
     }
 
     /**

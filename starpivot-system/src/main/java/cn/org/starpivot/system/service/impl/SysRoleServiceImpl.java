@@ -164,7 +164,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     @Override
     @Caching(evict = {
             @CacheEvict(cacheNames = CacheConstants.ROLE_LIST, key = "'all'"),
-            @CacheEvict(cacheNames = CacheConstants.USER_ROLES, allEntries = true)
+            @CacheEvict(cacheNames = CacheConstants.USER_ROLES, allEntries = true),
+            @CacheEvict(cacheNames = CacheConstants.USER_MENUS, allEntries = true),
+            @CacheEvict(cacheNames = CacheConstants.DEPT_TREE, allEntries = true)
     })
     @Transactional(rollbackFor = Exception.class)
     public boolean updateRole(RoleDTO roleDTO) {
@@ -202,6 +204,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
             if (!roleDTO.getMenuIds().isEmpty()) {
                 insertRoleMenus(roleDTO.getRoleId(), roleDTO.getMenuIds());
             }
+            // 角色菜单变更后清除权限标识缓存，避免用户继续持有旧权限直到 TTL 过期
+            userPermissionCacheService.clearAllUserPermissionCache();
         }
         if (success) {
             dataScopeService.evictAllDataScope();
@@ -277,7 +281,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     @Override
     @Caching(evict = {
             @CacheEvict(cacheNames = CacheConstants.ROLE_LIST, key = "'all'"),
-            @CacheEvict(cacheNames = CacheConstants.USER_ROLES, allEntries = true)
+            @CacheEvict(cacheNames = CacheConstants.USER_ROLES, allEntries = true),
+            @CacheEvict(cacheNames = CacheConstants.USER_MENUS, allEntries = true)
     })
     public boolean changeRoleStatus(Long roleId, String status) {
         SysRole role = this.getById(roleId);
@@ -298,6 +303,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
         boolean success = this.updateById(role);
         if (success) {
             dataScopeService.evictAllDataScope();
+            // 角色启停会改变用户的最终权限集合，需同步失效权限标识缓存
+            userPermissionCacheService.clearAllUserPermissionCache();
         }
         return success;
     }

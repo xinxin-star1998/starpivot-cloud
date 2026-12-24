@@ -247,7 +247,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * @throws BizException 用户不存在、用户名冲突或无权修改时抛出
      */
     @Override
-    @CacheEvict(cacheNames = {CacheConstants.USER_ROLES, CacheConstants.USER_MENUS}, key = "#userId")
+    @CacheEvict(cacheNames = {CacheConstants.USER_ROLES, CacheConstants.USER_MENUS}, key = "#userDTO.userId")
     @Transactional(rollbackFor = Exception.class)
     public boolean updateUser(UserDTO userDTO) {
         SysUser user = this.getById(userDTO.getUserId());

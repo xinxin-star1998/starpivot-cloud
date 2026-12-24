@@ -78,6 +78,9 @@ public class AccountLockService {
         if (failCount == null) {
             failCount = 1L;
             redisTemplate.opsForValue().set(failCountKey, failCount, lockDuration, TimeUnit.MINUTES);
+        } else if (failCount == 1L) {
+            // 首次失败时设置统计窗口，避免计数键永不过期导致多次零星失败被长期累计后锁定
+            redisTemplate.expire(failCountKey, lockDuration, TimeUnit.MINUTES);
         }
 
         // 如果达到最大失败次数，锁定账号
